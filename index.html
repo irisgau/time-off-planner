@@ -41,9 +41,10 @@ th:first-child{text-align:left}thead th{border:0;font-size:17px}
 td b,th b{display:block}td span,th span{display:block;color:var(--mute);font-weight:400;font-size:13px}
 tbody tr{cursor:pointer}tr.sel{background:var(--field)}
 .home{display:inline-block;padding:10px 0;margin:-10px 0 10px;color:var(--ink);text-underline-offset:3px}
-</style></head><body><main>
+#head{justify-content:space-between;margin-bottom:16px}#head h1{margin:0}
+</style><script>try{const t=localStorage.getItem('time-off-theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t}catch(e){}</script></head><body><main>
 <a class="home" href="https://www.irisgau.com/">Iris Gau</a>
-<h1>Time off balance, <span id="yr"></span></h1>
+<div class="row" id="head"><h1>Time off balance, <span id="yr"></span></h1><button id="theme">Dark mode</button></div>
 <div class="row" id="top"><p>This is sample data. Look around, or start with your own numbers.</p><button id="mine">Use my own numbers</button></div>
 <details id="setup"><summary id="sum">Setup</summary><div class="set">
 <label>Year to plan<select id="s-year"></select></label>
@@ -194,6 +195,10 @@ const at=e=>{if(!geo)return;const px=e.clientX-$('chart').getBoundingClientRect(
 $('chart').addEventListener('pointermove',at);$('chart').addEventListener('pointerdown',at);
 $('tab').addEventListener('click',e=>{const r=e.target.closest('[data-m]');if(r)pick(+r.dataset.m)});
 try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&Array.isArray(s.trips)&&s.set)S={...S,...s,set:{...S.set,...s.set}}}catch(e){}
+const sys=matchMedia('(prefers-color-scheme: dark)'),root=document.documentElement,isDark=()=>root.dataset.theme?root.dataset.theme==='dark':sys.matches;
+const label=()=>{$('theme').textContent=isDark()?'Light mode':'Dark mode'};
+$('theme').onclick=()=>{root.dataset.theme=isDark()?'light':'dark';try{localStorage.setItem('time-off-theme',root.dataset.theme)}catch(e){}label()};
+sys.addEventListener('change',label);label();
 const ro=new ResizeObserver(draw);rows();sets();show();
 ro.observe($('chart'));
 }
