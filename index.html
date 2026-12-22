@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Time off planner</title>
+<meta name="description" content="Plan your time off for the year. Add trips, switch them on or off, and see how many days you will have left each month. Everything stays in your browser.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%231a1a1a'/%3E%3Cpath d='M2 6l4 5 8-7' fill='none' stroke='%237da6ff' stroke-width='2'/%3E%3C/svg%3E">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#1a1a1a);--ink:light-dark(#171717,#f2f2f0);--mute:light-dark(#5f5f5b,#a3a39e);--line:light-dark(#dcdcd8,#3a3a3a);--field:light-dark(#f3f3f1,#262626);--bad:light-dark(#c4212b,#ff8080);
+--c0:light-dark(#2f63d6,#7da6ff);--c1:light-dark(#b35c00,#eba55a);--c2:light-dark(#1c7f45,#7cc992);--c3:light-dark(#b8337f,#f08fc0);--c4:light-dark(#7446c9,#b99cf5);--c5:light-dark(#0b7a86,#68cbd6)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 ui-monospace,Menlo,Consolas,'DejaVu Sans Mono',monospace;overflow-x:clip}
+main{max-width:1240px;margin:auto;padding:24px max(16px,3vw) 48px}
+h1{font-size:clamp(24px,4vw,32px);line-height:1.1;margin:0 0 16px}h2{font-size:18px;margin:0 0 4px}
+p{margin:0 0 12px;color:var(--mute);font-size:14px;max-width:70ch}
+#key{display:grid;gap:8px;margin-bottom:8px}
+#key div{display:flex;flex-wrap:wrap;gap:0 20px;align-items:baseline}
+#key b{flex:0 1 290px;overflow-wrap:anywhere}#key span{color:var(--mute);font-size:14px}#key strong{font-size:17px}
+.bad{color:var(--bad)!important}
+svg{display:block;width:100%;height:360px;cursor:crosshair;touch-action:pan-y}
+svg text{font-size:13px;fill:var(--mute)}
+.two{display:grid;gap:36px;margin-top:28px}
+@media(min-width:1000px){.two{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+.trip{border-top:1px solid var(--line);padding:10px 0;display:grid;gap:8px}
+.trip.off input:not([type=checkbox]),.trip.off select,.trip.off label{opacity:.5}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+input,select,button{font:inherit;font-size:16px;color:var(--ink);background:var(--field);border:1px solid var(--line);border-radius:6px;min-height:44px;padding:6px 10px}
+input[type=checkbox]{width:26px;min-height:26px;height:26px;margin:9px;accent-color:var(--c0);flex:none}
+button{cursor:pointer}:focus-visible{outline:2px solid var(--c0);outline-offset:2px}
+.name{flex:1 1 120px}input[type=date]{flex:1 1 140px;max-width:190px}.n{width:76px}
+.trip label{font-size:14px;color:var(--mute);display:flex;gap:6px;align-items:center}
+.trip small{font-size:13px;color:var(--bad)}
+.acts{border-top:1px solid var(--line);padding-top:12px}
+details{border-top:1px solid var(--line);margin-top:14px;padding-top:4px}summary{cursor:pointer;min-height:44px;display:flex;align-items:center}
+.set{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}.set label{font-size:14px;color:var(--mute);display:grid;gap:4px;align-content:end}.set input{width:100%;max-width:none}
+.scroll{overflow-x:auto}
+#top{margin:0 0 20px}#setup{border-block:1px solid var(--line);margin:0 0 20px;padding:0}#setup .set{padding:4px 0 18px}.set select{width:100%}[hidden]{display:none!important}#top p{margin:0;flex:1 1 260px}footer{margin-top:36px;border-top:1px solid var(--line);padding-top:14px}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
+th,td{text-align:right;padding:7px 6px;border-top:1px solid var(--line);vertical-align:top;white-space:nowrap}
+th:first-child{text-align:left}thead th{border:0;font-size:17px}
+td b,th b{display:block}td span,th span{display:block;color:var(--mute);font-weight:400;font-size:13px}
+tbody tr{cursor:pointer}tr.sel{background:var(--field)}
+</style></head><body><main>
+<h1>Time off balance, <span id="yr"></span></h1>
+<div class="row" id="top"><p>This is sample data. Look around, or start with your own numbers.</p><button id="mine">Use my own numbers</button></div>
+<details id="setup"><summary id="sum">Setup</summary><div class="set">
+<label>Year to plan<select id="s-year"></select></label>
+<label>Balance (hours)<input id="s-bal" type="number" step="0.1"></label>
+<label>Balance as of<input id="s-asof" type="date"></label>
+<label>Hours in a workday<input id="s-hpd" type="number" step="0.5" min="1" max="24"></label>
+<label>Hours earned each time<input id="s-acc" type="number" step="0.01" min="0"></label>
+<label>How often<select id="s-freq"><option value="week">Every week</option><option value="two">Every two weeks</option><option value="semi1">1st and 15th of the month</option><option value="semi15">15th and last day of the month</option><option value="month">Once a month</option><option value="year">Once a year</option></select></label>
+<label id="nextl">Any date you earn hours<input id="s-next" type="date"></label>
+<label>Most you can hold (hours, blank if no limit)<input id="s-max" type="number" step="0.1" min="0"></label>
+<label>Carryover limit (hours, blank if none)<input id="s-cap" type="number" step="0.1" min="0"></label>
+<label id="capl">Date the carryover limit applies<input id="s-capd" type="date"></label>
+</div></details>
+<p id="warn" class="bad" hidden></p>
+<div id="key" aria-live="polite"></div>
+<svg id="chart" role="img" aria-label="Line chart of time off balance at each month end. The table below has the same numbers."></svg>
+<p>Point at or tap a month to read it above. Each line also includes the trips from the lines above it.</p>
+<div class="two">
+<section><h2>Trips</h2><p>Untick a trip to leave it out. Booked trips share the first line. Each maybe gets its own. Weekends are skipped. If a public holiday falls in a trip, lower its workdays.</p>
+<div id="trips"></div>
+<div class="row acts"><button id="add">Add a trip</button><button id="undo" hidden>Undo</button><button id="clear">Clear trips</button><button id="reset">Load sample</button></div>
+</section>
+<section><h2>Left at the end of each month</h2><p>Days, with hours underneath.</p><div class="scroll"><table id="tab"></table></div></section>
+</div><footer><p>Your entries are saved only in this browser. Nothing is sent anywhere. Check your balance with your employer before you book.</p></footer></main>
+<script>
+{
+const $=i=>document.getElementById(i),M='Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' '),KEY='time-off-planner';
+const now=new Date(),pad=n=>String(n).padStart(2,'0'),today=`${now.getFullYear()}-${pad(now.getMonth()+1)}-${pad(now.getDate())}`;
+const D=s=>Math.round(Date.parse(s+'T00:00:00Z')/864e5),iso=d=>new Date(d*864e5).toISOString().slice(0,10);
+const mon=(y,md,add=0)=>{let d=D(y+'-'+md);while((d+4)%7!==1)d++;return iso(d+add)};
+const fresh=(y=now.getFullYear()+(now.getMonth()>8?1:0))=>({sample:true,sel:11,next:6,
+set:{year:y,bal:40,asof:y+'-01-01',hpd:8,acc:5,freq:'two',next:mon(y,'01-04',4),max:null,cap:null,capd:y+'-12-31'},trips:[
+{id:1,on:true,kind:'booked',name:'Long weekend',a:mon(y,'02-10',-3),b:mon(y,'02-10'),n:2},
+{id:2,on:true,kind:'maybe',c:1,name:'Family visit',a:mon(y,'04-08'),b:mon(y,'04-08',2),n:3},
+{id:3,on:true,kind:'booked',name:'Summer vacation',a:mon(y,'07-08'),b:mon(y,'07-08',4),n:5},
+{id:4,on:true,kind:'maybe',c:2,name:'Beach trip',a:mon(y,'09-10'),b:mon(y,'09-10',4),n:5},
+{id:5,on:true,kind:'booked',name:'December break',a:mon(y,'12-20'),b:mon(y,'12-20',2),n:3}]});
+let S=fresh(),prev=null,R=[];
+const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const wk=d=>{const w=(d+4)%7;return w>0&&w<6},f=x=>(Math.round(x*10+1e-6)/10).toFixed(1);
+const okDate=s=>/^20[2-9]\d-\d\d-\d\d$/.test(s),nice=d=>{const t=new Date(d*864e5);return M[t.getUTCMonth()]+' '+t.getUTCDate()};
+const pl=n=>n+(n===1?' day':' days');
+const END=()=>D(S.set.year+'-12-31');
+function earns(d,x,last){const s=S.set,m=+x.slice(8),nd=+s.next.slice(8);switch(s.freq){
+case'week':return(d-D(s.next))%7===0;case'two':return(d-D(s.next))%14===0;case'semi1':return m===1||m===15;case'semi15':return m===15||last;
+case'month':return m===nd||(last&&nd>m);default:return x.slice(5)===s.next.slice(5)||(s.next.slice(5)==='02-29'&&last&&x.slice(5)==='02-28')}}
+const weekdays=(a,b)=>{let n=0;for(let d=D(a);d<=D(b);d++)n+=wk(d);return n};
+function spread(t,off){
+  let left=t.n,ds=[];for(let d=D(t.a);d<=D(t.b);d++)if(wk(d))ds.push(d);
+  if(!ds.length)ds=[D(t.a)];
+  ds.forEach((d,i)=>{const u=i===ds.length-1?left:Math.min(1,left);left-=u;off[d]=(off[d]||0)+u});
+}
+function sim(trips){
+  const s=S.set,off={},ends=Array(12).fill(null);trips.forEach(t=>spread(t,off));
+  let b=s.bal,low=b,at=D(s.asof);
+  if(+s.asof.slice(0,4)===s.year&&iso(at+1).slice(8)==='01')ends[+s.asof.slice(5,7)-1]=b;
+  for(let d=at+1;d<=END();d++){
+    const x=iso(d),last=iso(d+1).slice(8)==='01';
+    if(earns(d,x,last))b=s.max==null?b+s.acc:Math.max(b,Math.min(b+s.acc,s.max));
+    if(off[d])b-=off[d]*s.hpd;
+    if(s.cap!=null&&x.slice(5)===s.capd.slice(5))b=Math.min(b,s.cap);
+    if(b<low-1e-9){low=b;at=d}
+    if(last&&+x.slice(0,4)===S.set.year)ends[+x.slice(5,7)-1]=b;
+  }
+  return{ends,low,at};
+}
+function calc(){
+  const on=S.trips.filter(t=>t.on),bk=on.filter(t=>t.kind==='booked'),mb=on.filter(t=>t.kind==='maybe').sort((p,q)=>p.a<q.a?-1:p.a>q.a?1:p.id-q.id);
+  R=[{name:bk.length?'Booked trips only':'Before any trips',col:'var(--c0)',...sim(bk)}];
+  mb.forEach((t,i)=>R.push({name:`+ ${t.name||'Untitled'} (${pl(t.n)})`,col:`var(--c${t.c||1})`,...sim(bk.concat(mb.slice(0,i+1)))}));
+}
+const L=i=>String.fromCharCode(97+i%26);
+function key(){
+  $('key').innerHTML=R.map((r,i)=>{const v=r.ends[S.sel],neg=r.low<-1e-6;
+  return `<div><b><span style="color:${r.col}">${L(i)}</span> ${esc(r.name)}</b><span>${M[S.sel]} end <strong style="color:${r.col}">${v==null?'–':f(v/S.set.hpd)+' days'}</strong>${v==null?'':' '+f(v)+' hours'}</span><span ${v==null&&r.ends.every(e=>e==null)?"hidden":""} class="${neg?'bad':''}">${neg?'Goes below zero: ':'lowest '}${f(r.low/S.set.hpd)} days (${f(r.low)} h) on ${nice(r.at)}</span></div>`}).join('');
+}
+function table(){
+  const off={};S.trips.filter(t=>t.on).forEach(t=>spread(t,off));
+  const mo=Array(12).fill(0);for(const d in off){const x=iso(+d);if(+x.slice(0,4)===S.set.year&&+d>D(S.set.asof))mo[+x.slice(5,7)-1]+=off[d]}
+  $('tab').innerHTML='<thead><tr><th scope="col"><span>Month</span></th>'+R.map((r,i)=>`<th scope="col" title="${esc(r.name)}" style="color:${r.col}">${L(i)}</th>`).join('')+'</tr></thead><tbody>'+M.map((m,k)=>`<tr data-m="${k}" class="${k===S.sel?'sel':''}"><th scope="row"><b>${m}</b><span>${mo[k]?pl(+f(mo[k]))+' off':''}</span></th>`+R.map(r=>{const v=r.ends[k];return v==null?'<td>–</td>':`<td class="${v<0?'bad':''}"><b>${f(v/S.set.hpd)} d</b><span>${f(v)} h</span></td>`}).join('')+'</tr>').join('')+'</tbody>';
+}
+let geo=null;
+function draw(){
+  const el=$('chart'),W=el.clientWidth,H=360;if(!W)return;
+  const all=R.flatMap(r=>r.ends).filter(v=>v!=null),hi=Math.max(50,...all),lo=Math.min(0,...all),u=S.set.hpd,st=((hi-lo)/u>50?10:5)*u;
+  const l=62,r=26,top=14,bot=H-32-(lo<0?40:0),x=k=>l+30+(W-l-r-60)*k/11,y=v=>bot-(v-lo)/(hi-lo)*(bot-top);
+  geo={x};const step=x(1)-x(0),wide=step>=44;let o='';
+  for(let i=Math.ceil(lo/st),v;(v=i*st)<=hi;i++)o+=`<path d="M${l} ${y(v)}H${W-r}" stroke="${v===0?'var(--mute)':'var(--line)'}"/><text x="${l-8}" y="${y(v)+4}" text-anchor="end">${Math.round(v/u)} days</text>`;
+  o+=`<path d="M${x(S.sel)} ${top}V${H-28}" stroke="var(--mute)" stroke-dasharray="3 4"/>`;
+  M.forEach((m,k)=>o+=`<text x="${x(k)}" y="${H-8}" text-anchor="middle" style="${k===S.sel?'fill:var(--ink);font-weight:700':''}">${step<32?m[0]:m}</text>`);
+  [...R].reverse().forEach(q=>{const p=q.ends.map((v,k)=>v==null?null:[x(k),y(v)]).filter(Boolean);
+    if(p.length)o+=`<path d="M${p.map(a=>a.join(' ')).join('L')}" fill="none" stroke="${q.col}" stroke-width="2.5" stroke-linejoin="round"/>`+q.ends.map((v,k)=>v==null?'':`<circle cx="${x(k)}" cy="${y(v)}" r="${k===S.sel?6:3.5}" fill="${q.col}"/>`).join('')});
+  const z=R[R.length-1],halo='paint-order:stroke;stroke:var(--bg);stroke-width:4px;';
+  z.ends.forEach((v,k)=>{if(v==null||!(wide||k===S.sel))return;
+    o+=`<text x="${x(k)}" y="${y(v)+20}" text-anchor="middle" style="${halo}fill:${z.col};font-weight:700;font-size:15px">${f(v/S.set.hpd)}d</text><text x="${x(k)}" y="${y(v)+36}" text-anchor="middle" style="${halo}">${f(v)}h</text>`});
+  let py=-99;R.map((q,i)=>({i,q,y:y(q.ends[11]??0)+4})).sort((a,b)=>a.y-b.y||a.i-b.i).forEach(e=>{py=Math.max(e.y,py+16);o+=`<text x="${x(11)+16}" y="${py}" style="fill:${e.q.col};font-weight:700">${L(e.i)}</text>`});
+  el.innerHTML=o;
+}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+const often={week:'every week',two:'every two weeks',semi1:'on the 1st and 15th',semi15:'on the 15th and last day',month:'once a month',year:'once a year'};
+function head(){const s=S.set;$('yr').textContent=s.year;$('top').hidden=!S.sample;$('sum').textContent=`Setup: ${s.bal} h on ${nice(D(s.asof))}, ${s.asof.slice(0,4)}, plus ${s.acc} h ${often[s.freq]}`;
+$('nextl').hidden=s.freq.startsWith('semi');$('capl').hidden=s.cap==null;
+const late=+s.asof.slice(0,4)>s.year;$('warn').hidden=!late;$('warn').textContent=late?`Your balance date is after ${s.year}, so there is nothing to show. Pick a later year or an earlier balance date.`:''}
+function show(){head();calc();key();draw();table();save()}
+function note(t){return !t.on?'':D(t.b)<=D(S.set.asof)?'Before your balance date, so already counted.':+t.a.slice(0,4)>S.set.year?`After ${S.set.year}, so not counted here.`:''}
+function rows(){
+  $('trips').innerHTML=S.trips.map(t=>`<div class="trip ${t.on?'':'off'}" data-id="${t.id}"><div class="row">
+<input type="checkbox" id="on${t.id}" data-f="on" aria-label="Include this trip" ${t.on?'checked':''}><input class="name" id="name${t.id}" data-f="name" aria-label="Trip name" value="${esc(t.name)}">
+<select id="kind${t.id}" data-f="kind" aria-label="Booked or maybe"><option value="booked" ${t.kind==='booked'?'selected':''}>Booked</option><option value="maybe" ${t.kind==='maybe'?'selected':''}>Maybe</option></select>
+<button id="del${t.id}" data-del aria-label="Remove ${esc(t.name)}">✕</button></div><div class="row">
+<input type="date" id="a${t.id}" data-f="a" aria-label="First day" value="${t.a}"><input type="date" id="b${t.id}" data-f="b" aria-label="Last day" value="${t.b}">
+<label><input class="n" type="number" id="n${t.id}" data-f="n" min="0" step="0.5" value="${t.n}">workdays</label></div><small>${note(t)}</small></div>`).join('');
+}
+function sets(){const y=S.set.year,c=now.getFullYear(),ys=[...new Set([y,c-1,c,c+1,c+2,c+3])].sort();$('s-year').innerHTML=ys.map(v=>`<option>${v}</option>`).join('');for(const k in S.set)$('s-'+k).value=S.set[k]??''}
+const copy=()=>JSON.parse(JSON.stringify(S));
+function big(fn){prev=copy();fn();rows();sets();show();$('undo').hidden=false}
+const slot=()=>[1,2,3,4,5].find(c=>!S.trips.some(t=>t.kind==='maybe'&&t.c===c))||1;
+$('trips').addEventListener('input',e=>{
+  const row=e.target.closest('.trip'),t=S.trips.find(q=>q.id===+row.dataset.id),k=e.target.dataset.f,v=e.target.value;if(!t||!k)return;
+  if(k==='on')t.on=e.target.checked;
+  else if(k==='name')t.name=v;
+  else if(k==='kind'){if(v==='maybe'&&t.kind!=='maybe')t.c=slot();t.kind=v}
+  else if(k==='n'){const n=parseFloat(v);if(!(n>=0&&n<=366))return;t.n=n}
+  else{if(!okDate(v))return;
+    if(k==='a'){const w=weekdays(t.a,t.b),len=D(t.b)-D(t.a);let z=D(v)+len;if(w)for(z=D(v);weekdays(v,iso(z))<w;z++);t.a=v;t.b=iso(z);$('b'+t.id).value=t.b}
+    else{t.b=v;if(t.b<t.a){t.a=v;$('a'+t.id).value=v}}
+    if(k==='b'||!weekdays(t.a,t.b)){t.n=weekdays(t.a,t.b);$('n'+t.id).value=t.n}}
+  row.classList.toggle('off',!t.on);row.querySelector('small').textContent=note(t);show();
+});
+$('trips').addEventListener('focusout',e=>{const row=e.target.closest('.trip'),t=row&&S.trips.find(q=>q.id===+row.dataset.id),k=e.target.dataset.f;if(t&&'abn'.includes(k||'x')&&e.target.value!==String(t[k]))e.target.value=t[k]});
+$('trips').addEventListener('click',e=>{const b=e.target.closest('[data-del]');if(b){const id=+b.closest('.trip').dataset.id;big(()=>S.trips=S.trips.filter(t=>t.id!==id));$('undo').focus()}});
+$('add').onclick=()=>{let id;big(()=>{id=S.next++;S.trips.push({id,on:true,kind:'maybe',c:slot(),name:'New trip',a:mon(S.set.year,'08-08'),b:mon(S.set.year,'08-08',4),n:5})});$('name'+id).select()};
+$('reset').onclick=()=>big(()=>S=fresh(S.set.year));
+$('clear').onclick=()=>big(()=>{S.trips=[]});
+$('mine').onclick=()=>{big(()=>{S=fresh();S.sample=false;S.trips=[];Object.assign(S.set,{bal:0,asof:today,next:today,year:now.getFullYear()+(now.getMonth()>8?1:0)})});$('setup').open=true;$('s-bal').focus();$('s-bal').select()};
+$('undo').onclick=()=>{if(prev){S=prev;prev=null;rows();sets();show()}$('undo').hidden=true};
+document.querySelector('.set').addEventListener('input',e=>{const k=e.target.id.slice(2),v=e.target.value;
+  if(k==='asof'){if(!okDate(v))return;S.set.asof=v}
+  else if(k==='next'||k==='capd'){if(!okDate(v))return;S.set[k]=v}
+  else if(k==='freq')S.set.freq=v;
+  else if(k==='year')S.set.year=+v;
+  else if((k==='cap'||k==='max')&&v==='')S.set[k]=null;
+  else{const n=parseFloat(v);if(!isFinite(n)||(k!=='bal'&&n<0)||(k==='hpd'&&!(n>=1&&n<=24)))return;S.set[k]=n}
+  document.querySelectorAll('.trip').forEach(r=>r.querySelector('small').textContent=note(S.trips.find(t=>t.id===+r.dataset.id)));show()});
+document.querySelector('.set').addEventListener('focusout',sets);
+const pick=k=>{if(k===S.sel)return;S.sel=k;key();draw();document.querySelectorAll('#tab tbody tr').forEach((r,i)=>r.classList.toggle('sel',i===k));save()};
+const at=e=>{if(!geo)return;const px=e.clientX-$('chart').getBoundingClientRect().left;pick(Math.max(0,Math.min(11,Math.round((px-geo.x(0))/(geo.x(1)-geo.x(0))))))};
+$('chart').addEventListener('pointermove',at);$('chart').addEventListener('pointerdown',at);
+$('tab').addEventListener('click',e=>{const r=e.target.closest('[data-m]');if(r)pick(+r.dataset.m)});
+try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&Array.isArray(s.trips)&&s.set)S={...S,...s,set:{...S.set,...s.set}}}catch(e){}
+const ro=new ResizeObserver(draw);rows();sets();show();
+ro.observe($('chart'));
+}
+</script></body></html>
